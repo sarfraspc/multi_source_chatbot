@@ -1,3 +1,6 @@
+"""
+Service to convert payloads into searchable chunks.
+"""
 from typing import Any
 
 
@@ -86,6 +89,9 @@ def _split_text(text: str, max_chars: int) -> list[str]:
 
 
 def _build_product_chunk_text(product: dict[str, Any]) -> str:
+    """
+    Format normalized product attributes into a readable retrieval string.
+    """
     parts = [f"Product: {product['name']}"]
 
     if product.get("part_number"):

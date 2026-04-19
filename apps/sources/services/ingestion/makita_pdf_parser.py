@@ -2,6 +2,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+"""
+Parse Makita PDF catalogues into structured text and tabular rows.
+"""
+
 
 PARSER_VERSION = "1.0.0"
 
@@ -81,6 +85,9 @@ def _load_pdf_reader(file_path: str):
 
 
 def _extract_page_text(page: Any) -> str:
+    """
+    Extract page text using layout mode, falling back to basic extraction.
+    """
     try:
         text = page.extract_text(extraction_mode="layout")
         if text:
@@ -239,6 +246,9 @@ def _row_signature(row: Any) -> str:
 
 
 def _parse_text_row_to_dict(line: str) -> dict[str, str] | None:
+    """
+    Parse a raw inferred text line into a standardized product dictionary.
+    """
     normalized_line = _normalize_line(line)
     match = TEXT_ROW_PATTERN.match(normalized_line)
 

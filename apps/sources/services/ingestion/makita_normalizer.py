@@ -2,6 +2,10 @@ from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
 
+"""
+Normalize raw extracted table and text rows into clean Makita products.
+"""
+
 
 HEADER_ALIASES = {
     "part_number": {
@@ -346,6 +350,9 @@ def _build_row_payloads(
 
 
 def _expand_merged_values(values: dict[str, str]) -> list[dict[str, str]]:
+    """
+    Split merged product rows into independent distinct product dictionaries.
+    """
     description = (values.get("description") or values.get("name") or "").strip()
     part_number = (values.get("part_number") or "").strip()
     mrp_final = (values.get("mrp") or "").strip()

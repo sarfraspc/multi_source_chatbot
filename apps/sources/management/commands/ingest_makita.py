@@ -1,3 +1,6 @@
+"""
+Management command for Makita PDF ingestion.
+"""
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -14,6 +17,9 @@ class Command(BaseCommand):
         parser.add_argument("--file", type=str, required=True)
 
     def handle(self, *args, **options):
+        """
+        Execute the ingestion pipeline for a specific file and source.
+        """
         source_id = options["source_id"]
         file_path = options["file"]
         pdf_path = Path(file_path)
