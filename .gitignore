@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.sqlite3
+
+# Virtual env
+venv/
+.env
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# IDE
+.vscode/
+.idea/
+.codex
+
+# OS
+.DS_Store
+
+# Logs
+*.log
+
+# Data artifacts
+data/processed/*
+data/vectorstore/*
+!data/processed/.gitkeep
+!data/vectorstore/.gitkeep
