@@ -4,7 +4,7 @@ Facilitates CLI-based execution of the YouTube ingestion and chunking pipeline.
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from apps.sources.services.ingestion.youtube_ingestion_service import YouTubeIngestionService
+from apps.sources.services.ingestion.youtube.service import YouTubeIngestionService
 
 
 class Command(BaseCommand):

@@ -6,7 +6,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.sources.models import Source, SourceDocument
-from apps.sources.services.ingestion.makita_ingestion_service import ingest_makita_document
+from apps.sources.services.ingestion.makita.service import ingest_makita_document
 
 
 class Command(BaseCommand):

@@ -9,9 +9,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.sources.models import MakitaProduct, Source, SourceChunk, SourceDocument
-from apps.sources.services.ingestion.makita_chunker import build_makita_chunks
-from apps.sources.services.ingestion.makita_normalizer import normalize_makita_products
-from apps.sources.services.ingestion.makita_pdf_parser import PARSER_VERSION, parse_makita_pdf
+from apps.sources.services.ingestion.makita.chunker import build_makita_chunks
+from apps.sources.services.ingestion.makita.normalizer import normalize_makita_products
+from apps.sources.services.ingestion.makita.parser import PARSER_VERSION, parse_makita_pdf
 
 logger = logging.getLogger(__name__)
 

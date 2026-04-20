@@ -11,7 +11,7 @@ from apps.sources.models import (
     SourceChunk,
     SourceDocument,
 )
-from apps.sources.services.ingestion.makita_ingestion_service import (
+from apps.sources.services.ingestion.makita.service import (
     ingest_makita_document,
 )
 
@@ -32,7 +32,7 @@ class MakitaIngestionServiceTests(TestCase):
         )
 
     @patch(
-        "apps.sources.services.ingestion.makita_ingestion_service.parse_makita_pdf"
+        "apps.sources.services.ingestion.makita.service.parse_makita_pdf"
     )
     def test_ingestion_saves_products_chunks_and_metadata(self, mock_parse):
         mock_parse.return_value = [

@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from apps.sources.services.ingestion.makita_chunker import (
+from apps.sources.services.ingestion.makita.chunker import (
     _guess_section_title,
     _split_text,
     build_makita_chunks,

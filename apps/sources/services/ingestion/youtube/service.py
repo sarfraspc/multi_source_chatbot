@@ -11,12 +11,12 @@ from django.db import transaction
 from django.core.exceptions import ObjectDoesNotExist
 
 from apps.sources.models import Source, SourceDocument, SourceChunk
-from apps.sources.services.ingestion.youtube_parser import (
+from apps.sources.services.ingestion.youtube.parser import (
     get_playlist_videos,
     fetch_transcript,
     YouTubeTranscriptError
 )
-from apps.sources.services.ingestion.youtube_chunker import chunk_transcript
+from apps.sources.services.ingestion.youtube.chunker import chunk_transcript
 
 logger = logging.getLogger(__name__)
 

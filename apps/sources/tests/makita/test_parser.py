@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
-from apps.sources.services.ingestion.makita_pdf_parser import (
+from apps.sources.services.ingestion.makita.parser import (
     PARSER_VERSION,
     _contains_multiple_products,
     _extract_page_text,
@@ -49,11 +49,11 @@ class MakitaParserTests(TestCase):
         self.assertTrue(result)
 
     @patch(
-        "apps.sources.services.ingestion.makita_pdf_parser."
+        "apps.sources.services.ingestion.makita.parser."
         "_extract_tables_with_pdfplumber"
     )
     @patch(
-        "apps.sources.services.ingestion.makita_pdf_parser."
+        "apps.sources.services.ingestion.makita.parser."
         "_load_pdf_reader"
     )
     def test_parse_makita_pdf_returns_payloads(

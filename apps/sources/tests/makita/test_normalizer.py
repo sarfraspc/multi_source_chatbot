@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from apps.sources.services.ingestion.makita_normalizer import (
+from apps.sources.services.ingestion.makita.normalizer import (
     _contains_other_part_number,
     _parse_decimal,
     normalize_makita_products,
