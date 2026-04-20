@@ -133,6 +133,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Authentication Settings
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/chat/ui/"
+LOGOUT_REDIRECT_URL = "/login/"
+
 # LLM & RAG Configuration
 ACTIVE_LLM_PROVIDER = os.getenv("ACTIVE_LLM_PROVIDER", "gemini")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")

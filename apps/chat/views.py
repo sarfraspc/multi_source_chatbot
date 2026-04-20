@@ -4,6 +4,7 @@ import logging
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
 from django.views import View
+from django.views.generic import TemplateView
 
 from apps.chat.models import Conversation
 from apps.chat.services.conversation_service import create_conversation_for_user
@@ -160,3 +161,36 @@ class ChatAskView(LoginRequiredMixin, View):
                 },
                 status=500
             )
+
+
+class ConversationHistoryView(LoginRequiredMixin, View):
+    def get(self, request, conversation_id):
+        try:
+            conversation = Conversation.objects.prefetch_related("messages").get(
+                id=conversation_id,
+                user=request.user
+            )
+        except Conversation.DoesNotExist:
+            return JsonResponse(
+                {"error": "Conversation not found or access denied."},
+                status=404
+            )
+
+        messages = [
+            {
+                "role": msg.role,
+                "content": msg.content,
+                "citations": msg.citations_json,
+            }
+            for msg in conversation.messages.all()
+        ]
+
+        return JsonResponse({"messages": messages})
+
+
+class ChatUIView(LoginRequiredMixin, TemplateView):
+    """
+    Render the minimal single-page frontend.
+    Method: GET
+    """
+    template_name = "chat/ui.html"
