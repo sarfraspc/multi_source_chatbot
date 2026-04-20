@@ -3,3 +3,5 @@ python-dotenv>=1.0.0
 mysqlclient>=2.2.0
 requests>=2.31.0
 pypdf>=4.0.0
+youtube-transcript-api==1.2.4
+yt-dlp==2026.3.17
