@@ -6,5 +6,6 @@ pypdf>=4.0.0
 youtube-transcript-api==1.2.4
 yt-dlp==2026.3.17
 google-genai 
+google-generativeai
 sentence-transformers
 chromadb
