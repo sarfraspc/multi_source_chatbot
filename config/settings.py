@@ -140,11 +140,11 @@ LOGOUT_REDIRECT_URL = "/login/"
 
 # LLM & RAG Configuration
 ACTIVE_LLM_PROVIDER = os.getenv("ACTIVE_LLM_PROVIDER", "gemini")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-pro")
+LLM_API_KEY = os.getenv("LLM_API_KEY")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-1.5-pro")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 
 # Raise error if API Key is missing in production
-if not DEBUG and not GEMINI_API_KEY:
+if not DEBUG and not LLM_API_KEY:
     from django.core.exceptions import ImproperlyConfigured
-    raise ImproperlyConfigured("GEMINI_API_KEY must be set in production environment.")
+    raise ImproperlyConfigured("LLM_API_KEY must be set in production environment.")

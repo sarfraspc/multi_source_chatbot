@@ -1,4 +1,13 @@
+"""
+RAG Orchestration Service Module.
+
+Coordinates the end-to-end Retrieval-Augmented Generation (RAG) pipeline, including
+validation, conversation history management, context retrieval, prompt construction,
+and LLM interaction.
+"""
+
 import logging
+import string
 from typing import Any, Dict, List
 
 from django.contrib.auth import get_user_model
@@ -12,29 +21,45 @@ from apps.chat.services.message_service import (
 )
 from apps.chat.services.retrieval_service import retrieve_context
 
-
 logger = logging.getLogger(__name__)
 User = get_user_model()
+
+
+def is_conversational_greeting(query: str) -> bool:
+    """
+    Detect basic greetings or conversational pleasantries to bypass RAG retrieval.
+
+    Args:
+        query: The raw user query string.
+
+    Returns:
+        bool: True if the query is a common greeting, False otherwise.
+    """
+    cleaned = query.translate(str.maketrans('', '', string.punctuation)).lower().strip()
+    return cleaned in {
+        "hello", "hi", "hey", "thanks", "thank you", "bye", "goodbye", "ok", "okay"
+    }
 
 
 def build_rag_prompt(
     question: str,
     chunks: List[Dict[str, Any]],
+    history: List[str],
     max_chunk_length: int = 1500
 ) -> str:
     """
-    Construct a context-bound prompt for the LLM while enforcing chunk limits.
+    Construct a context-bound prompt for the LLM including multi-turn memory.
 
     Args:
-        question: The user's query.
-        chunks: The list of context dictionaries retrieved from the search.
-        max_chunk_length: Character limit per chunk to prevent overflow.
+        question: The current user query.
+        chunks: List of retrieved context dictionaries.
+        history: Formatted list of recent conversation strings.
+        max_chunk_length: Maximum character length per context chunk to prevent overflow.
 
     Returns:
-        str: A fully formatted string prompt ready for the LLM.
+        str: The fully assembled prompt for the LLM.
     """
     context_texts = []
-    
     for chunk in chunks:
         source_name = chunk.get('source_name', 'Unknown Source')
         page = chunk.get('page_number', 'N/A')
@@ -48,25 +73,27 @@ def build_rag_prompt(
             f"{content}\n"
             "--- END SOURCE ---"
         )
+    context_block = "\n\n".join(context_texts) if context_texts else "No context provided."
 
-    context_block = "\n\n".join(context_texts)
+    history_block = "\n".join(history) if history else "No previous conversation."
 
-    prompt = (
-        "You are a strictly factual assistant. Your task is to answer the user's "
-        "question RELYING ONLY on the context provided below. "
-        "Do not use outside knowledge.\n\n"
-        "RULES:\n"
-        "1. If the answer is not explicitly contained in the context, you must "
-        "respond exactly with: "
-        "'I cannot answer this based on the provided documents.'\n"
-        "2. Do not hallucinate or make up information.\n"
-        "3. Keep your answer clear, concise, and professional.\n"
-        "CONTEXT:\n"
-        f"{context_block}\n\n"
-        "USER QUESTION:\n"
-        f"{question}\n"
-    )
+    prompt = f"""SYSTEM RULES:
+You are a strictly factual assistant. Your task is to answer the user's CURRENT USER QUESTION relying ONLY on the RETRIEVED DOCUMENT CONTEXT.
+1. If the user asks about a specific product (e.g., HR2470, D-64250) and the context contains specifications, pricing, or details for it, synthesize those details into a clear, descriptive answer.
+2. If the context lacks ANY information to address the user's question, you must respond exactly with: 'I cannot answer this based on the provided documents.'
+3. Do not hallucinate or make up information. Use no outside knowledge.
+4. Use the RECENT CONVERSATION only to resolve ambiguous references (e.g., "that one", "compare those", "the cheaper one"). Do not use it as a source of facts.
+5. Keep your answer clear, concise, and professional.
 
+RECENT CONVERSATION:
+{history_block}
+
+RETRIEVED DOCUMENT CONTEXT:
+{context_block}
+
+CURRENT USER QUESTION:
+{question}
+"""
     return prompt
 
 
@@ -76,78 +103,105 @@ def process_user_query(
     question: str
 ) -> Dict[str, Any]:
     """
-    Orchestrate the complete RAG pipeline for a user query.
+    Orchestrate the complete multi-step RAG pipeline for a user query.
+
+    Steps:
+        1. Validate user access to the conversation.
+        2. Fetch and format conversation memory.
+        3. Save the incoming user message.
+        4. Detect greetings or perform hybrid retrieval.
+        5. Build prompt and generate LLM answer.
+        6. Persist assistant response and return output.
 
     Args:
-        user: The Django User instance making the request.
-        conversation: The Conversation model instance.
-        question: The raw text query from the user.
+        user: The User instance making the request.
+        conversation: The target Conversation model instance.
+        question: The user query string.
 
     Returns:
-        Dict[str, Any]: Dictionary containing generated answer and citations.
+        Dict[str, Any]: A dictionary containing the 'answer' and 'citations'.
 
     Raises:
-        ValueError: If user input is empty or access is denied.
+        ValueError: If query is empty or access is denied.
     """
     if not question or not question.strip():
         raise ValueError("The user query cannot be empty.")
 
-    clean_question = question.strip()
+    clean_question = question.strip()[:1000]
 
     is_valid, errors = validate_conversation_access(user, conversation)
-    
     if not is_valid:
         raise ValueError(f"Access denied to conversation: {errors}")
 
+    recent_msgs_qs = conversation.messages.order_by('-created_at')[:4]
+    recent_msgs = list(recent_msgs_qs)[::-1]
+    
+    formatted_history = []
+    for msg in recent_msgs:
+        role_label = "User" if msg.role == "user" else "Assistant"
+        content = msg.content.strip()
+        if len(content) > 500:
+            content = content[:500] + "... [truncated]"
+        formatted_history.append(f"{role_label}: {content}")
+
     add_user_message(user, conversation, clean_question)
 
-    source_ids = list(conversation.sources.values_list('id', flat=True))
-
-    chunks = retrieve_context(
-        user=user,
-        query=clean_question,
-        source_ids=source_ids,
-        top_k=5
-    )
-
-    citations = [
-        {
-            "chunk_id": chunk.get("chunk_id"),
-            "source_name": chunk.get("source_name"),
-            "citation_label": chunk.get("citation_label"),
-            "page_number": chunk.get("page_number"),
-        }
-        for chunk in chunks
-    ]
-
-    if not chunks:
-        fallback_answer = (
-            "I am sorry, but I could not find any relevant information "
-            "in the documents assigned to this conversation."
+    if is_conversational_greeting(clean_question):
+        history_block = (
+            "\n".join(formatted_history) if formatted_history 
+            else "No previous conversation."
         )
-        add_assistant_message(
-            user,
-            conversation,
-            fallback_answer,
-            citations=[]
+        prompt = (
+            "You are a helpful and polite AI assistant. The user is making "
+            "conversational chat. Respond politely and briefly without using "
+            "external context.\n\n"
+            f"RECENT CONVERSATION:\n{history_block}\n\n"
+            f"CURRENT USER QUESTION:\n{clean_question}"
         )
-        return {
-            "answer": fallback_answer,
-            "citations": []
-        }
+        citations = []
 
-    prompt = build_rag_prompt(clean_question, chunks)
+    else:
+        source_ids = list(conversation.sources.values_list('id', flat=True))
+        chunks = retrieve_context(
+            user=user,
+            query=clean_question,
+            source_ids=source_ids,
+            top_k=5
+        )
+
+        if not chunks:
+            fallback_answer = "I cannot answer this based on the provided documents."
+            add_assistant_message(user, conversation, fallback_answer, citations=[])
+            return {
+                "answer": fallback_answer,
+                "citations": []
+            }
+
+        citations = [
+            {
+                "chunk_id": chunk.get("chunk_id"),
+                "source_name": chunk.get("source_name"),
+                "citation_label": chunk.get("citation_label"),
+                "page_number": chunk.get("page_number"),
+            }
+            for chunk in chunks
+        ]
+
+        prompt = build_rag_prompt(clean_question, chunks, formatted_history)
 
     try:
         answer_text = generate_answer(prompt)
         
+        # Post-process: If LLM falls back to the exact failure rule, strip citations.
+        if "I cannot answer this based on the provided documents" in answer_text:
+            citations = []
+            
     except RuntimeError as e:
         logger.error("LLM Generation failed during process_user_query: %s", str(e))
         error_answer = (
             "I encountered a technical issue while generating your response. "
             "Please try again later."
         )
-        add_assistant_message(user, conversation, error_answer, citations=[])
         return {
             "answer": error_answer,
             "citations": []

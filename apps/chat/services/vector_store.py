@@ -1,28 +1,47 @@
-import os
+"""
+Service module for managing the ChromaDB vector store collection.
+
+Handles initialization, persistence, and retrieval of the document collection
+and its associated embedding functions.
+"""
+
 import logging
+import os
+
 from django.conf import settings
+
 import chromadb
 from chromadb.errors import NotFoundError
 from chromadb.utils import embedding_functions
 
 logger = logging.getLogger(__name__)
 
+# Singleton cache for the vector store collection
 _COLLECTION = None
+
 
 def get_collection(reset: bool = False):
     """
-    Initializes and returns the ChromaDB collection using a singleton cache.
-    Note: The first execution will trigger an embedding model download (warmup delay).
-    
+    Initialize and return the ChromaDB collection using a singleton cache.
+
+    Note: The first execution will trigger an embedding model download
+    (sentence-transformers/all-MiniLM-L6-v2), causing a one-time warmup delay.
+
     Args:
         reset: If True, destroys the existing collection to force a clean rebuild.
+
+    Returns:
+        chromadb.api.models.Collection.Collection: The initialized collection instance.
+
+    Raises:
+        Exception: If the vector store or embedding model fails to initialize.
     """
     global _COLLECTION
 
     if _COLLECTION is not None and not reset:
         return _COLLECTION
 
-    vectorstore_dir = os.path.join(settings.BASE_DIR, 'data', 'vectorstore')
+    vectorstore_dir = os.path.join(settings.BASE_DIR, "data", "vectorstore")
     os.makedirs(vectorstore_dir, exist_ok=True)
 
     try:
@@ -36,7 +55,7 @@ def get_collection(reset: bool = False):
         if reset:
             try:
                 client.delete_collection(name=collection_name)
-                logger.info("Deleted existing ChromaDB collection: %s", collection_name)
+                logger.info("Deleted existing collection: %s", collection_name)
             except (ValueError, NotFoundError):
                 logger.info("Collection did not exist. Fresh build starting.")
 
@@ -48,5 +67,8 @@ def get_collection(reset: bool = False):
         return _COLLECTION
 
     except Exception as e:
-        logger.critical(f"Failed to initialize ChromaDB or Embedding Model: {e}", exc_info=True)
+        logger.critical(
+            f"Failed to initialize ChromaDB or Embedding Model: {e}",
+            exc_info=True
+        )
         raise
