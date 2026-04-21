@@ -1,33 +1,16 @@
-import re
+import logging
 from typing import Any, Dict, List, Optional
 
 from django.contrib.auth import get_user_model
-from django.db.models import Case, IntegerField, Value, When
+from django.db.models import Case, When, IntegerField
 
 from apps.sources.models import SourceChunk
 from apps.sources.services.permissions import get_user_allowed_source_ids
+from apps.chat.services.vector_store import get_collection
 
 
+logger = logging.getLogger(__name__)
 User = get_user_model()
-
-
-def tokenize_query(query: str) -> List[str]:
-    """
-    Extract unique, meaningful keywords from a raw query string.
-    Filters out short words (length < 3) and preserves the original order.
-
-    Args:
-        query: The raw search query string.
-
-    Returns:
-        List[str]: A list of ordered, deduplicated, lowercase keywords.
-    """
-    if not query:
-        return []
-
-    clean_words = re.findall(r'\b\w{3,}\b', query.lower())
-    
-    return list(dict.fromkeys(clean_words))
 
 
 def retrieve_context(
@@ -37,64 +20,81 @@ def retrieve_context(
     top_k: int = 5
 ) -> List[Dict[str, Any]]:
     """
-    Retrieve and rank relevant document chunks based on user permissions, 
-    optimized database relations, and keyword overlap.
-
-    Args:
-        user: The Django User instance making the request.
-        query: The search string.
-        source_ids: Optional list of source IDs to narrow down context.
-        top_k: Maximum number of chunks to return (clamped between 1 and 10).
-
-    Returns:
-        List[Dict[str, Any]]: List of dictionaries containing formatted chunk data.
+    Semantically retrieves document chunks matching the user's query.
+    Enforces RBAC at the vector DB level and hydrates results from the database.
     """
     top_k = max(1, min(10, top_k))
+    
+    query = (query or "").strip()[:1000]
 
-    allowed_ids = get_user_allowed_source_ids(user)
+    try:
+        allowed_ids = get_user_allowed_source_ids(user)
 
-    if source_ids is not None:
-        allowed_ids = list(
-            dict.fromkeys([sid for sid in source_ids if sid in allowed_ids])
+        if source_ids is not None:
+            allowed_ids = list(set(allowed_ids).intersection(set(source_ids)))
+
+        # Fix 4: Simplified empty query check
+        if not allowed_ids or not query:
+            logger.info(f"User {user.id} has no valid source access or provided empty query.")
+            return []
+
+        str_allowed_ids = [str(sid) for sid in allowed_ids]
+
+        collection = get_collection()
+        
+        results = collection.query(
+            query_texts=[query],
+            n_results=top_k,
+            where={"source_id": {"$in": str_allowed_ids}},
+            include=["metadatas"] 
         )
 
-    if not allowed_ids:
-        return []
+        if not results['ids'] or not results['ids'][0]:
+            return []
 
-    keywords = tokenize_query(query)
+        retrieved_str_ids = results['ids'][0]
 
-    if not keywords:
-        return []
+        valid_int_ids = []
+        for cid in retrieved_str_ids:
+            try:
+                valid_int_ids.append(int(cid))
+            except ValueError:
+                logger.warning("Invalid non-integer chunk ID found in ChromaDB: %s", cid)
 
-    qs = SourceChunk.objects.filter(
-        source_id__in=allowed_ids
-    ).select_related('source', 'document')
+        if not valid_int_ids:
+            return []
 
-    score_expression = Value(0, output_field=IntegerField())
-
-    for kw in keywords:
-        score_expression += Case(
-            When(content__icontains=kw, then=Value(1)),
-            default=Value(0),
+        preserved_order = Case(
+            *[When(id=pk, then=pos) for pos, pk in enumerate(valid_int_ids)],
             output_field=IntegerField()
         )
 
-    qs = (
-        qs.annotate(match_score=score_expression)
-        .filter(match_score__gt=0)
-        .order_by('-match_score', 'page_number', 'chunk_index')
-    )
+        db_chunks = (
+            SourceChunk.objects.filter(
+                id__in=valid_int_ids,
+                source_id__in=allowed_ids
+            )
+            .select_related('source', 'document')
+            .order_by(preserved_order)
+        )
 
-    results = []
-    
-    for chunk in qs[:top_k]:
-        results.append({
-            "chunk_id": chunk.id,
-            "content": chunk.content,
-            "source_id": chunk.source_id,
-            "source_name": chunk.source.name,
-            "citation_label": chunk.citation_label,
-            "page_number": chunk.page_number
-        })
+        formatted_results = []
+        for chunk in db_chunks:
+            formatted_results.append({
+                "chunk_id": chunk.id,
+                "content": chunk.content,
+                "source_id": chunk.source_id,
+                "source_name": chunk.source.name,
+                "citation_label": chunk.citation_label,
+                "page_number": chunk.page_number
+            })
 
-    return results
+
+        return formatted_results
+
+    except Exception as e:
+        logger.error(
+            "Semantic retrieval failed for user %s, query '%s': %s", 
+            user.id, query, str(e), exc_info=True
+        )
+        return []
