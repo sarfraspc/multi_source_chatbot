@@ -72,7 +72,7 @@ def extract_descriptive_tokens(query: str) -> List[str]:
     stop_words = {
         'the', 'and', 'for', 'with', 'this', 'that', 'how', 'what', 'are', 'can', 'you'
     }
-    return [t for t in tokens if t not in stop_words]
+    return [t for t in tokens if t not in stop_words][:20]
 
 
 def retrieve_context(

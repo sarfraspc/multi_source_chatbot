@@ -50,11 +50,11 @@ class CreateConversationView(LoginRequiredMixin, View):
         try:
             if "application/json" in request.content_type:
                 data = json.loads(request.body)
-                title = data.get('title')
+                title = (data.get('title') or "").strip()[:200]
                 source_ids = data.get('source_ids', [])
             else:
                 data = request.POST
-                title = data.get('title')
+                title = (data.get('title') or "").strip()[:200]
                 source_ids = (
                     data.getlist('source_ids') or 
                     data.getlist('source_ids[]', [])
@@ -110,15 +110,23 @@ class ChatAskView(LoginRequiredMixin, View):
             else:
                 data = request.POST
 
-            conversation_id = data.get('conversation_id')
+            conversation_id_raw = data.get('conversation_id')
             question = data.get('question')
 
-            if not conversation_id or not question:
+            if not conversation_id_raw or not question:
                 return JsonResponse(
                     {
                         "error": "Missing required fields: 'conversation_id' "
                                  "and 'question'."
                     },
+                    status=400
+                )
+
+            try:
+                conversation_id = int(conversation_id_raw)
+            except (TypeError, ValueError):
+                return JsonResponse(
+                    {"error": "Invalid conversation_id. Must be an integer."},
                     status=400
                 )
 

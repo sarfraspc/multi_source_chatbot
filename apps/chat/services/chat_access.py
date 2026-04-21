@@ -3,12 +3,21 @@ from apps.sources.services.permissions import get_user_allowed_source_ids
 
 def validate_requested_source_ids(user, requested_source_ids):
     """
-    Validate that a requested source set stays within the user's allowed scope.
+    Validate that requested sources stay within user scope.
+    Safely normalizes IDs to integers to handle standard form and JSON types.
     """
-    allowed_source_ids = set(get_user_allowed_source_ids(user))
-    requested_source_ids = set(requested_source_ids)
+    allowed_source_ids = {
+        int(x) for x in get_user_allowed_source_ids(user)
+    }
 
-    forbidden_source_ids = requested_source_ids - allowed_source_ids
+    normalized_requested = set()
+    for item in requested_source_ids or []:
+        try:
+            normalized_requested.add(int(item))
+        except (TypeError, ValueError):
+            continue
+
+    forbidden_source_ids = normalized_requested - allowed_source_ids
     is_valid = len(forbidden_source_ids) == 0
 
     return is_valid, sorted(forbidden_source_ids)
