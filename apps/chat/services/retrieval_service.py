@@ -242,6 +242,7 @@ def retrieve_context(
                 "content": chunk.content,
                 "source_id": chunk.source_id,
                 "source_name": chunk.source.name if chunk.source else "Unknown",
+                "section_title": chunk.section_title,
                 "citation_label": chunk.citation_label,
                 "page_number": getattr(chunk, 'page_number', None)
             })

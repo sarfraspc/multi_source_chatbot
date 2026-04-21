@@ -62,14 +62,21 @@ def build_rag_prompt(
     context_texts = []
     for chunk in chunks:
         source_name = chunk.get('source_name', 'Unknown Source')
+        section = chunk.get('section_title')
+        citation = chunk.get('citation_label', 'Unknown')
         page = chunk.get('page_number', 'N/A')
         content = chunk.get('content', '').strip()
 
         if len(content) > max_chunk_length:
             content = content[:max_chunk_length] + "... [truncated]"
 
+        header = f"{source_name}"
+        if section:
+            header += f" - {section}"
+        header += f" ({citation})"
+
         context_texts.append(
-            f"--- START SOURCE: {source_name} (Page {page}) ---\n"
+            f"--- START SOURCE: {header} (Page {page}) ---\n"
             f"{content}\n"
             "--- END SOURCE ---"
         )
@@ -177,23 +184,58 @@ def process_user_query(
                 "citations": []
             }
 
-        citations = [
-            {
-                "chunk_id": chunk.get("chunk_id"),
-                "source_name": chunk.get("source_name"),
-                "citation_label": chunk.get("citation_label"),
-                "page_number": chunk.get("page_number"),
-            }
-            for chunk in chunks
-        ]
-
+        # Build a unique set of citations to avoid repetitive UI list
+        temp_citations = []
+        seen_keys = set()
+        
+        for chunk in chunks:
+            s_name = chunk.get("source_name", "Unknown")
+            section = chunk.get("section_title")
+            label = chunk.get("citation_label", "Unknown")
+            
+            # For YouTube, prioritize video title in the display name
+            display_name = s_name
+            if section:
+                display_name = f"{s_name} - {section}"
+            
+            # UNIQUE LOGIC:
+            # For YouTube, deduplicate by DISPLAY NAME (Title) only.
+            # For others (Makita), deduplicate by LABEL (Page-level).
+            if "youtube" in s_name.lower():
+                cite_key = display_name
+                page_num = None
+            else:
+                cite_key = f"{display_name}|{label}"
+                page_num = chunk.get("page_number")
+            
+            if cite_key not in seen_keys:
+                temp_citations.append({
+                    "chunk_id": chunk.get("chunk_id"),
+                    "source_name": display_name,
+                    "citation_label": label,
+                    "page_number": page_num,
+                })
+                seen_keys.add(cite_key)
+        
+        citations = temp_citations
         prompt = build_rag_prompt(clean_question, chunks, formatted_history)
 
     try:
         answer_text = generate_answer(prompt)
         
-        # Post-process: If LLM falls back to the exact failure rule, strip citations.
-        if "I cannot answer this based on the provided documents" in answer_text:
+        # Super-aggressive post-processing: If AI refuses/fails, strip citations.
+        fail_markers = [
+            "i cannot", 
+            "i am sorry", 
+            "i'm sorry",
+            "not mentioned", 
+            "is not discussed",
+            "does not contain",
+            "does not provide"
+        ]
+        
+        answer_lower = answer_text.lower()
+        if any(marker in answer_lower for marker in fail_markers):
             citations = []
             
     except RuntimeError as e:
