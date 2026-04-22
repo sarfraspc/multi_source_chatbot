@@ -1,10 +1,12 @@
 """
 Orchestrates the Makita ingestion pipeline.
 """
+import json
 import logging
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -124,6 +126,25 @@ def ingest_makita_document(
         }
 
         document.save(update_fields=["metadata_json"])
+
+        # Save processed data to data/processed for audit and verification
+        processed_dir = settings.BASE_DIR / "data" / "processed" / "makita"
+        processed_dir.mkdir(parents=True, exist_ok=True)
+        
+        output_filename = f"products_{document.id}_{Path(file_path).stem}.json"
+        output_path = processed_dir / output_filename
+        
+        with open(output_path, "w", encoding="utf-8") as f:
+            # Handle Decimals in JSON serialization
+            def default_serializer(obj):
+                from decimal import Decimal
+                if isinstance(obj, Decimal):
+                    return str(obj)
+                raise TypeError(f"Object of type {obj.__class__.__name__} is not JSON serializable")
+                
+            json.dump(product_payloads, f, indent=2, default=default_serializer)
+            
+        logger.info(f"Saved processed Makita data to {output_path}")
 
     return {
         "document_id": document.id,

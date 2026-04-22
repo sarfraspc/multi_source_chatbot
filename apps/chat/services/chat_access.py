@@ -31,7 +31,6 @@ def validate_conversation_access(user, conversation):
     if conversation.user_id != user.id:
         return False, ["conversation_owner_mismatch"]
 
-    # Re-check source access so later permission changes do not leak data.
     conversation_source_ids = list(
         conversation.sources.values_list("id", flat=True)
     )

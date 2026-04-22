@@ -4,9 +4,12 @@ Coordinates the fetching, chunking, and database insertion of YouTube playlist t
 using the existing SourceDocument and SourceChunk database schema.
 """
 
+import json
 import logging
 from typing import Dict
+from pathlib import Path
 
+from django.conf import settings
 from django.db import transaction
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -147,5 +150,21 @@ class YouTubeIngestionService:
             # Bulk create chunks for optimal database performance
             if chunk_instances:
                 SourceChunk.objects.bulk_create(chunk_instances)
+
+            # Save processed data to data/processed for audit and verification
+            processed_dir = settings.BASE_DIR / "data" / "processed" / "youtube"
+            processed_dir.mkdir(parents=True, exist_ok=True)
+            
+            output_filename = f"transcript_{doc.id}_{video_id}.json"
+            output_path = processed_dir / output_filename
+            
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump({
+                    "video_id": video_id,
+                    "title": video_title,
+                    "transcript": raw_transcript
+                }, f, indent=2)
+            
+            logger.info(f"Saved processed YouTube data to {output_path}")
 
         return True
