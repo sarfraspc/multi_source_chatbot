@@ -22,6 +22,10 @@ from apps.chat.services.message_service import (
 from apps.chat.services.retrieval_service import retrieve_context
 
 logger = logging.getLogger(__name__)
+
+# Specialized logger for auditing RAG exchanges (Configured in settings.py)
+audit_logger = logging.getLogger("rag_audit")
+
 User = get_user_model()
 
 
@@ -131,6 +135,7 @@ def process_user_query(
     Raises:
         ValueError: If query is empty or access is denied.
     """
+    source_ids = []
     if not question or not question.strip():
         raise ValueError("The user query cannot be empty.")
 
@@ -250,6 +255,15 @@ def process_user_query(
         }
 
     add_assistant_message(user, conversation, answer_text, citations=citations)
+
+    # Minimal Professional Logging
+    audit_logger.info(
+        "RAG_EXCHANGE | User: %s | Query: %s | Sources: %s | Answer: %s",
+        getattr(user, "username", str(user.id)),
+        clean_question,
+        source_ids,
+        answer_text[:200].replace('\n', ' ')
+    )
 
     return {
         "answer": answer_text,

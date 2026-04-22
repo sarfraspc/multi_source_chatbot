@@ -153,3 +153,36 @@ YOUTUBE_PLAYLIST_URL = os.getenv(
     "YOUTUBE_PLAYLIST_URL", 
     "https://www.youtube.com/playlist?list=PLblh5JKOoLUKxzEP5HA2d-Li7IJkHfXSe"
 )
+
+# Ensure logs directory exists for audit trails
+os.makedirs(BASE_DIR / "logs", exist_ok=True)
+
+# Logging Configuration
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "rag_file": {
+            "level": "INFO",
+            "class": "logging.FileHandler",
+            "filename": BASE_DIR / "logs" / "rag_audit.log",
+        },
+        "security_file": {
+            "level": "WARNING",
+            "class": "logging.FileHandler",
+            "filename": BASE_DIR / "logs" / "security_audit.log",
+        },
+    },
+    "loggers": {
+        "rag_audit": {
+            "handlers": ["rag_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "security_audit": {
+            "handlers": ["security_file"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}
