@@ -91,7 +91,7 @@ def build_rag_prompt(
     prompt = f"""SYSTEM RULES:
 You are a strictly factual assistant. Your task is to answer the user's CURRENT USER QUESTION relying ONLY on the RETRIEVED DOCUMENT CONTEXT.
 1. If the user asks about a specific product (e.g., HR2470, D-64250) and the context contains specifications, pricing, or details for it, synthesize those details into a clear, descriptive answer.
-2. If the context lacks ANY information to address the user's question, you must respond exactly with: 'I cannot answer this based on the provided documents.'
+2. If the context contains partial or fragmented information relevant to the question, form the best possible answer based ONLY on what is provided. ONLY if the context is completely irrelevant or lacking any useful facts, you must respond exactly with: 'I cannot answer this based on the provided documents.'
 3. Do not hallucinate or make up information. Use no outside knowledge.
 4. Use the RECENT CONVERSATION only to resolve ambiguous references (e.g., "that one", "compare those", "the cheaper one"). Do not use it as a source of facts.
 5. Keep your answer clear, concise, and professional.
@@ -224,6 +224,10 @@ def process_user_query(
         
         citations = temp_citations
         prompt = build_rag_prompt(clean_question, chunks, formatted_history)
+
+        audit_logger.info("Retrieval context length: %d chunks", len(chunks))
+        for idx, c in enumerate(chunks):
+            audit_logger.info("Chunk %d content: %s...", idx, c.get("content", "")[:150].replace('\n', ' '))
 
     try:
         answer_text = generate_answer(prompt)

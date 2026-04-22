@@ -151,6 +151,40 @@ def retrieve_context(
                     seen_chunk_ids.add(chunk.id)
                     lexical_matches_count += 1
                     
+        semantic_candidates = []
+        if len(merged_chunks) < top_k:
+            str_allowed_ids = [str(sid) for sid in allowed_ids]
+            candidate_pool_size = top_k * 2
+            collection = get_collection()
+            
+            # Execute ChromaDB search enforcing RBAC via metadata
+            results = collection.query(
+                query_texts=[query],
+                n_results=candidate_pool_size,
+                where={"source_id": {"$in": str_allowed_ids}}
+            )
+
+            if results['ids'] and results['ids'][0]:
+                retrieved_str_ids = results['ids'][0]
+                valid_int_ids = [int(cid) for cid in retrieved_str_ids if cid.isdigit()]
+                
+                if valid_int_ids:
+                    # Hydrate candidates via DB to ensure state integrity
+                    db_chunks = (
+                        SourceChunk.objects.filter(
+                            id__in=valid_int_ids,
+                            source_id__in=allowed_ids
+                        )
+                        .select_related('source', 'document')
+                    )
+                    
+                    chunk_map = {chunk.id: chunk for chunk in db_chunks}
+                    
+                    for cid in valid_int_ids:
+                        if cid in chunk_map and cid not in seen_chunk_ids:
+                            semantic_candidates.append(chunk_map[cid])
+
+        lexical_candidates = []
         if len(merged_chunks) < top_k and tokens:
             token_q = Q()
             match_expressions = []
@@ -178,53 +212,31 @@ def retrieve_context(
                     .exclude(id__in=seen_chunk_ids)
                     .annotate(match_count=match_count_expr)
                     .select_related('source', 'document')
-                    .order_by('-match_count', "page_number", "chunk_index", "id")[:20]
+                    .order_by('-match_count', "page_number", "chunk_index", "id")[:top_k]
                 )
                 
                 for chunk in token_matches:
-                    if len(merged_chunks) >= top_k:
-                        break
                     if chunk.id not in seen_chunk_ids:
-                        merged_chunks.append(chunk)
-                        seen_chunk_ids.add(chunk.id)
-                        token_matches_count += 1
+                        lexical_candidates.append(chunk)
 
-        if len(merged_chunks) < top_k:
-            str_allowed_ids = [str(sid) for sid in allowed_ids]
-            candidate_pool_size = 50
-            collection = get_collection()
-            
-            # Execute ChromaDB search enforcing RBAC via metadata
-            results = collection.query(
-                query_texts=[query],
-                n_results=candidate_pool_size,
-                where={"source_id": {"$in": str_allowed_ids}},
-                include=[] 
-            )
-
-            if results['ids'] and results['ids'][0]:
-                retrieved_str_ids = results['ids'][0]
-                valid_int_ids = [int(cid) for cid in retrieved_str_ids if cid.isdigit()]
-                
-                if valid_int_ids:
-                    # Hydrate candidates via DB to ensure state integrity
-                    db_chunks = (
-                        SourceChunk.objects.filter(
-                            id__in=valid_int_ids,
-                            source_id__in=allowed_ids
-                        )
-                        .select_related('source', 'document')
-                    )
+        # Interleave semantic and lexical candidates
+        idx = 0
+        while len(merged_chunks) < top_k and (idx < len(semantic_candidates) or idx < len(lexical_candidates)):
+            if len(merged_chunks) < top_k and idx < len(semantic_candidates):
+                chk = semantic_candidates[idx]
+                if chk.id not in seen_chunk_ids:
+                    merged_chunks.append(chk)
+                    seen_chunk_ids.add(chk.id)
+                    semantic_count += 1
                     
-                    chunk_map = {chunk.id: chunk for chunk in db_chunks}
+            if len(merged_chunks) < top_k and idx < len(lexical_candidates):
+                chk = lexical_candidates[idx]
+                if chk.id not in seen_chunk_ids:
+                    merged_chunks.append(chk)
+                    seen_chunk_ids.add(chk.id)
+                    token_matches_count += 1
                     
-                    for cid in valid_int_ids:
-                        if len(merged_chunks) >= top_k:
-                            break
-                        if cid in chunk_map and cid not in seen_chunk_ids:
-                            merged_chunks.append(chunk_map[cid])
-                            seen_chunk_ids.add(cid)
-                            semantic_count += 1
+            idx += 1
 
         # Diagnostic logging
         logger.info(
