@@ -701,7 +701,7 @@
                     const li = document.createElement('li');
                     let citationText = '• ';
                     let name = c.source_name || c.citation_label || 'Unknown Source';
-                    let page = c.page_number ? ` (Page ${c.page_number})` : ' (Page N/A)';
+                    let page = c.page_number ? ` (Page ${c.page_number})` : '';
                     
                     li.textContent = citationText + name + page;
                     ul.appendChild(li);

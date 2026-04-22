@@ -40,9 +40,9 @@ python manage.py runserver
 ```
 
 ## 5. Example Queries
-* "What is the battery fully-charged voltage for the Makita driver drill?"
-* "Summarize the safety warnings regarding power tool grounding."
-* "List the maintenance steps mentioned in the latest ingested YouTube tutorial."
+* "What is logistic regression?"
+* "Explain the difference between linear and logistic regression."
+* "What does the accessory catalogue say about Makita DC tools?"
 
 ## 6. Evaluation Approach
 * **Unit Testing (`apps.chat.tests`)**: Validates system resilience against edge cases such as greeting bypasses, empty retrieval fallbacks, OpenRouter API runtime limits, and invalid inputs.
