@@ -9,11 +9,10 @@ Model (LLM) providers. It currently supports Google Gemini (via SDK) and OpenRou
 import logging
 from typing import Optional
 
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import requests
 from django.conf import settings
-from google.api_core.exceptions import GoogleAPIError, ResourceExhausted
-from google.generativeai.types import GenerationConfig
 
 logger = logging.getLogger(__name__)
 
@@ -27,60 +26,36 @@ def _generate_with_gemini(
     max_tokens: Optional[int]
 ) -> str:
     """
-    Handles internal interaction with the Google Generative AI SDK.
-
-    Args:
-        prompt: The constructed text prompt to send to the model.
-        api_key: The authenticated Google AI API key.
-        model_name: The specific Gemini model identifier.
-        temperature: Controls randomness (0.0=deterministic, 1.0=creative).
-        timeout: Maximum seconds to wait for a response.
-        max_tokens: The maximum number of tokens to generate.
-
-    Returns:
-        str: The raw, trimmed text response from Gemini.
-
-    Raises:
-        RuntimeError: If the model blocks the response or communication fails.
+    Handles internal interaction with the modern Google Gen AI SDK.
     """
     try:
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel(model_name=model_name)
+        client = genai.Client(api_key=api_key)
         
-        kwargs = {"temperature": temperature}
-        if max_tokens is not None:
-            kwargs["max_output_tokens"] = int(max_tokens)
+        config = types.GenerateContentConfig(
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+            http_options={'timeout': int(timeout * 1000)}  # ms
+        )
+
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=config,
+        )
+
+        if not response.text:
+            raise RuntimeError("Gemini returned an empty text payload.")
             
-        generation_config = GenerationConfig(**kwargs)
+        return response.text.strip()
 
-        response = model.generate_content(
-            prompt,
-            generation_config=generation_config,
-            request_options={"timeout": timeout}
-        )
-
-        try:
-            parsed_text = response.text
-            if not parsed_text:
-                raise RuntimeError("Gemini returned an empty text payload.")
-            return parsed_text.strip()
-        except ValueError as ve:
-            logger.warning(
-                "Gemini response blocked by safety filters or improperly formatted."
+    except Exception as e:
+        logger.error("Google Gen AI communication failure: %s", str(e))
+        if "429" in str(e):
+             raise RuntimeError(
+                "The AI provider is currently overloaded or rate-limited. "
+                "Please wait a moment or try again."
             )
-            raise RuntimeError(
-                "The AI model blocked the response or returned unparseable content."
-            ) from ve
-
-    except ResourceExhausted:
-        logger.error("Gemini Rate Limit Exceeded (429). Model: %s", model_name)
-        raise RuntimeError(
-            "The AI provider is currently overloaded or rate-limited. "
-            "Please wait a moment or try again."
-        )
-    except GoogleAPIError as api_error:
-        logger.error("Google API communication failure: %s", str(api_error))
-        raise RuntimeError("Failed to communicate with the Gemini provider.") from api_error
+        raise RuntimeError(f"Failed to communicate with Gemini: {str(e)}") from e
 
 
 def _generate_with_openrouter(

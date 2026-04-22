@@ -125,8 +125,6 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -148,3 +146,10 @@ LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 if not DEBUG and not LLM_API_KEY:
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured("LLM_API_KEY must be set in production environment.")
+
+# Ingestion Pipeline Defaults
+MAKITA_PDF_PATH = os.getenv("MAKITA_PDF_PATH", "data/raw/Acc-Catalogue-View-File.pdf")
+YOUTUBE_PLAYLIST_URL = os.getenv(
+    "YOUTUBE_PLAYLIST_URL", 
+    "https://www.youtube.com/playlist?list=PLblh5JKOoLUKxzEP5HA2d-Li7IJkHfXSe"
+)

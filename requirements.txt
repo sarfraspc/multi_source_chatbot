@@ -9,3 +9,4 @@ google-genai
 google-generativeai
 sentence-transformers
 chromadb
+pdfplumber>=0.11.0
