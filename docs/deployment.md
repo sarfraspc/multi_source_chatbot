@@ -81,10 +81,12 @@ python manage.py migrate
 python manage.py run_pipeline
 
 ### 5. Test Credentials (RBAC Verification)
-The pipeline seeds the following users with assignment-specific permissions:
-- **User 1**: `user1` / `password123` (Makita + YouTube)
-- **User 2**: `user2` / `password123` (Makita + Video Search)
-- **User 3**: `user3` / `password123` (YouTube + Video Search)
+The following credentials have been pre-configured on the live deployment server to verify the 3x3 RBAC matrix:
+- **User 1**: `user1` / `inavan123` (Access: Makita + YouTube)
+- **User 2**: `user2` / `inavan123` (Access: Makita + Video Search*)
+- **User 3**: `user3` / `inavan123` (Access: YouTube + Video Search*)
+
+*\*Note: Video Search is configured as a Source object to demonstrate RBAC filtering logic; however, frame-level ingestion for Source 3 is currently out of scope for this prototype.*
 ```
 
 ## 5. Observability & Logging
