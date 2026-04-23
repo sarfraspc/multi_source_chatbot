@@ -14,6 +14,7 @@ A fully functional multi-source RAG chatbot prototype built on Django. The syste
 * **Web Framework**: Django (Python)
 * **Databases**: MySQL (relational storage for users, conversations, and sources) & ChromaDB (local vector storage).
 * **AI & Embeddings**: SentenceTransformers (local embedding models) & OpenRouter API (external LLM provider inference).
+* **Static Serving**: WhiteNoise (self-hosted static files for production).
 * **Ingestion Ecosystem**: Python PDF parsing libraries and `youtube-transcript-api` for video ingestion.
 
 ## 4. Setup Instructions
@@ -32,12 +33,18 @@ cp .env.example .env
 python manage.py migrate
 
 # 4. Ingest Sources and Build Semantics
-python manage.py seed_sources
-python manage.py build_embeddings
+python manage.py run_pipeline  # Automated: Reset → Seed → Ingest → Embed
 
 # 5. Start Server
 python manage.py runserver
 ```
+
+### Production Notes
+The project is configured with **WhiteNoise** to serve static files (like the Admin CSS) directly via Django. In production environments:
+1. Set `DEBUG=False` in `.env`.
+2. Configure `CSRF_TRUSTED_ORIGINS` with your domain (e.g., `https://yourdomain.com`).
+3. Run `python manage.py collectstatic --noinput` to prepare assets.
+
 
 ## 5. Example Queries
 * "What is logistic regression?"
@@ -49,7 +56,19 @@ python manage.py runserver
 * **Security & RBAC Auditing**: Integration tests assert that user queries cannot retrieve vector chunks unassociated with their authorized scopes.
 * **Groundedness Verification**: Mocks test deterministic extraction of metadata fields (`page_number`, `citation_label`) to ensure RAG pipelines accurately map LLM citations back to their origin.
 
-## 7. Limitations
-* **Local Embedding Performance**: Running SentenceTransformers on CPU during mass document chunking introduces ingestion bottlenecks under heavy load.
-* **API Rate Limiting**: Intermittent 429 Too Many Requests errors from OpenRouter API are mitigated via exponential backoff, but concurrent throughput remains externally constrained.
-* **Context Truncation Constraints**: Retrievals are systematically truncated to fit maximum LLM context windows, which may orphan lower-ranked but relevant peripheral chunks.
+## 7. Documentation Map
+For detailed technical specifications, refer to the following files in the `docs/` directory:
+
+*   [**System Architecture**](docs/architecture.md): High-level components and data flow diagrams.
+*   [**RAG Pipeline**](docs/rag_pipeline.md): Detailed explanation of retrieval, indexing, and generation.
+*   [**Access Control (RBAC)**](docs/access_control.md): Security implementation and data isolation.
+*   [**Data Ingestion**](docs/ingestion.md): Deep dive into PDF and YouTube preprocessing.
+*   [**Deployment Guide**](docs/deployment.md): Production setup, requirements, and security checklist.
+*   [**Trade-offs & Limitations**](docs/tradeoffs_limitations.md): Technical assumptions and known system constraints.
+
+## 8. Limitations & Trade-offs
+* **Hybrid Retrieval**: We trade off some semantic flexibility for 100% accuracy in price filtering using structured SQL intercepts.
+* **Local Embeddings**: CPU-bound ingestion is a bottleneck for very large datasets (Trade-off: Privacy/Cost over Speed).
+* **Context Windows**: Retrieval is limited to the top-K chunks to maintain LLM performance.
+
+See [Trade-offs & Limitations](docs/tradeoffs_limitations.md) for a full breakdown.
