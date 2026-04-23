@@ -16,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Case, IntegerField, Q, Value, When
 
 from apps.chat.services.vector_store import get_collection
-from apps.sources.models import SourceChunk
+from apps.sources.models import SourceChunk, MakitaProduct
 from apps.sources.services.permissions import get_user_allowed_source_ids
 
 logger = logging.getLogger(__name__)
@@ -46,6 +46,22 @@ def extract_identifiers(query: str) -> List[str]:
     identifiers = [m.strip('-') for m in raw_matches if len(m.strip('-')) >= 2]
     
     return list(dict.fromkeys(identifiers))
+
+
+def extract_price_range(query: str) -> Optional[float]:
+    """
+    Extract a maximum price limit from the query.
+    Looks for phrases like 'under X', 'less than X', 'below X'.
+    """
+    if not query:
+        return None
+    match = re.search(r'(?:under|less than|below|cheaper than)\s*\$?(\d+(?:\.\d{1,2})?)', query.lower())
+    if match:
+        try:
+            return float(match.group(1))
+        except ValueError:
+            pass
+    return None
 
 
 def extract_descriptive_tokens(query: str) -> List[str]:
@@ -248,6 +264,30 @@ def retrieve_context(
         )
 
         formatted_results = []
+        
+        # Price Range Query Injection
+        max_price = extract_price_range(query)
+        if max_price is not None:
+            affordable_products = MakitaProduct.objects.filter(
+                source_id__in=allowed_ids,
+                mrp__lte=max_price
+            ).order_by('-mrp')[:15]
+            
+            if affordable_products.exists():
+                lines = [f"Database explicitly lists these products under ${max_price}:"]
+                for p in affordable_products:
+                    lines.append(f"- {p.name} (Part No: {p.part_number}): ${p.mrp}")
+                
+                formatted_results.append({
+                    "chunk_id": "db_price_query",
+                    "content": "\n".join(lines),
+                    "source_id": affordable_products[0].source_id,
+                    "source_name": "Product Database",
+                    "section_title": f"Products under ${max_price}",
+                    "citation_label": "Price Filter Query",
+                    "page_number": None
+                })
+
         for chunk in merged_chunks[:top_k]:
             formatted_results.append({
                 "chunk_id": chunk.id,
