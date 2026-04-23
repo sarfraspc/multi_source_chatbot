@@ -1,6 +1,6 @@
 Django>=5.0,<6.0
 python-dotenv>=1.0.0
-mysqlclient>=2.2.0
+pymysql>=1.1.0
 requests>=2.31.0
 pypdf>=4.0.0
 youtube-transcript-api==1.2.4
@@ -10,4 +10,4 @@ google-generativeai
 sentence-transformers
 chromadb
 pdfplumber>=0.11.0
-mysqlclient
+whitenoise>=6.0.0

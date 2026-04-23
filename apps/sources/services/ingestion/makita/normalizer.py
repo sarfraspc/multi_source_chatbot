@@ -27,7 +27,7 @@ HEADER_ALIASES = {
 }
 
 PART_NUMBER_PATTERN = re.compile(r"^(?=.*\d)[A-Z0-9][A-Z0-9./-]{1,}$")
-STRICT_PRODUCT_CODE_FINDER = re.compile(r"\b[A-Z]{1,5}\d{2,}[A-Z0-9./-]*\b")
+STRICT_PRODUCT_CODE_FINDER = re.compile(r"\b([A-Z]{1,5}\d{2,}[A-Z0-9./-]*)\b")
 MRP_PATTERN = re.compile(r"^\d{1,3}(?:,\d{3})+$|^\d{3,6}(?:\.\d{2})?$")
 STAR_PATTERN = re.compile(r"[★☆]+")
 
@@ -373,7 +373,7 @@ def _expand_merged_values(values: dict[str, str]) -> list[dict[str, str]]:
     if not match:
         return [values]
 
-    part2 = match.group(1)
+    part2 = match.group(1) if match.lastindex and match.lastindex >= 1 else match.group(0)
     before = description[: match.start()].strip()
     after = description[match.end() :].strip()
 

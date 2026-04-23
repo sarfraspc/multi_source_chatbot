@@ -2,14 +2,15 @@
 Management command to initialize mandatory data sources.
 """
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
-
 from apps.sources.models import Source
 
+User = get_user_model()
 
 class Command(BaseCommand):
     """
-    Seeds the database with required source configurations if they do not exist.
+    Seeds the database with required source configurations and User RBAC rules.
     """
 
     help = "Seeds initial data sources (Makita, YouTube, Video Search)"
