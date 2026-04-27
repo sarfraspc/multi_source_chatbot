@@ -8,6 +8,7 @@ yt-dlp==2026.3.17
 google-genai 
 google-generativeai
 sentence-transformers
-chromadb
+chromadb==0.4.24
+numpy==1.26.4
 pdfplumber>=0.11.0
-whitenoise>=6.0.0
+whitenoise>=6.0.0

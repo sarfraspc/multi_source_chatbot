@@ -11,7 +11,6 @@ import os
 from django.conf import settings
 
 import chromadb
-from chromadb.errors import NotFoundError
 from chromadb.utils import embedding_functions
 
 logger = logging.getLogger(__name__)
@@ -45,7 +44,11 @@ def get_collection(reset: bool = False):
     os.makedirs(vectorstore_dir, exist_ok=True)
 
     try:
-        client = chromadb.PersistentClient(path=vectorstore_dir)
+        client = chromadb.Client(
+    settings=chromadb.config.Settings(
+        persist_directory=vectorstore_dir
+    )
+)
         embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
             model_name="all-MiniLM-L6-v2"
         )
@@ -56,7 +59,7 @@ def get_collection(reset: bool = False):
             try:
                 client.delete_collection(name=collection_name)
                 logger.info("Deleted existing collection: %s", collection_name)
-            except (ValueError, NotFoundError):
+            except (ValueError):
                 logger.info("Collection did not exist. Fresh build starting.")
 
         _COLLECTION = client.get_or_create_collection(
