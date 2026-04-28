@@ -51,7 +51,7 @@ The project is configured with **WhiteNoise** to serve static files (like the Ad
 * "Explain the difference between linear and logistic regression."
 * "What does the accessory catalogue say about Makita DC tools?"
 
-## 6. Evaluation Approach
+## 6. Testing & Validation
 * **Unit Testing (`apps.chat.tests`)**: Validates system resilience against edge cases such as greeting bypasses, empty retrieval fallbacks, OpenRouter API runtime limits, and invalid inputs.
 * **Security & RBAC Auditing**: Integration tests assert that user queries cannot retrieve vector chunks unassociated with their authorized scopes.
 * **Groundedness Verification**: Mocks test deterministic extraction of metadata fields (`page_number`, `citation_label`) to ensure RAG pipelines accurately map LLM citations back to their origin.

@@ -27,7 +27,7 @@ Retrieval uses a hybrid strategy against ChromaDB:
 *   **RBAC**: Retrieval-layer filtering ensures the query only returns chunks the authenticated user is permitted to access.
 
 ## 6. Prompt Construction
-Prompts are built dynamically prior to LLM submission:
+Prompts are built dynamically prior to LLM inference:
 *   **Context Injection**: The retrieved chunks are formatted and injected as grounding material.
 *   **Conversation History**: Previous messages are appended to provide conversational context.
 
